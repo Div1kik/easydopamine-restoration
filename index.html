@@ -7,7 +7,13 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
   />
   <meta name="theme-color" content="#0d0805" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Артефакты Времени — Мастерская реставратора</title>
+
+  <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <link rel="apple-touch-icon" href="./assets/icon.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +22,22 @@
     rel="stylesheet"
   />
 
-  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <!-- Яндекс SDK грузим ТОЛЬКО вне VK. П. 4.2.6 правил VK Mini Apps запрещает
+       упоминания сторонних платформ размещения в сборке для ВКонтакте. -->
+  <script>
+    (function () {
+      var q = window.location.search || '';
+      var ref = document.referrer || '';
+      var isVK = /(^|[?&])vk_(app_id|platform)=/.test(q) || /vk\.(com|ru)/.test(ref);
+      if (!isVK) {
+        var s = document.createElement('script');
+        s.src = 'https://yandex.ru/games/sdk/v2';
+        s.async = true;
+        document.head.appendChild(s);
+      }
+    })();
+  </script>
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js" async></script>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 
   <style>
@@ -32,6 +53,8 @@
 
     html,
     body {
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -41,7 +64,40 @@
       text-rendering: optimizeLegibility;
     }
 
+    /* Фон текущей сцены на весь экран.
+       Канвас игры портретный: на широких мониторах он занимает
+       центральную колонку. Раньше вокруг были мёртвые чёрные поля —
+       теперь атмосферный размытый фон самой игры. */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: -8%;
+      background-image: var(--scene-bg, none);
+      background-size: cover;
+      background-position: center;
+      filter: blur(34px) brightness(0.66) saturate(1.08);
+      transform: scale(1.15);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Мягкая виньетка, чтобы края не «спорили» с канвасом */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(0, 0, 0, 0) 45%,
+        rgba(0, 0, 0, 0.38) 100%
+      );
+      z-index: 0;
+      pointer-events: none;
+    }
+
     #game-container {
+      position: relative;
+      z-index: 1;
       width: 100%;
       height: 100%;
       display: flex;
@@ -53,6 +109,11 @@
     canvas {
       display: block;
       touch-action: none;
+      border-radius: 14px;
+      box-shadow:
+        0 18px 70px rgba(0, 0, 0, 0.9),
+        0 0 0 1px rgba(200, 157, 84, 0.22),
+        0 0 90px rgba(200, 120, 40, 0.10);
     }
   </style>
 </head>
@@ -71,11 +132,11 @@
         if (document.fonts && document.fonts.ready) {
           await Promise.race([
             document.fonts.ready,
-            new Promise((resolve) => setTimeout(resolve, 1000))
+            new Promise((resolve) => setTimeout(resolve, 900))
           ]);
         }
       } catch {}
-      await import('./src/main.js?v=20261115_vk');
+      await import('./src/main.js?v=20261214_v11');
     };
     startApp();
   </script>

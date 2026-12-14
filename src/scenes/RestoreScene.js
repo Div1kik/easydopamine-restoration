@@ -3,6 +3,12 @@ import { Storage } from '../utils/Storage.js';
 import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { drawDetailedToolCanvas } from '../utils/ToolArt.js';
+import { TutorialManager } from '../utils/TutorialManager.js';
+import { paintRelicGrime } from '../utils/RelicGrime.js';
+
+// Слой породы генерируется в 3× разрешении: камера работает с зумом RETINA_MULT=3,
+// поэтому текстура 1:1 ложится в пиксели канваса и не мылится при растяжении.
+const DIRT_RES = 3;
 
 export class RestoreScene extends Phaser.Scene {
   constructor() {
@@ -64,6 +70,7 @@ export class RestoreScene extends Phaser.Scene {
 
     // 1. ДАННЫЕ И СЕССИЯ
     this.activeContract = (data && data.contract) ? data.contract : null;
+    this.isTutorialRun = !!(data && data.isTutorialRun);
 
     const history = Storage.getRestoreHistory ? Storage.getRestoreHistory() : [];
     let reqRegion = (data && data.regionId) ? data.regionId : 'egypt';
@@ -85,8 +92,19 @@ export class RestoreScene extends Phaser.Scene {
       this.artifactData = { ...found, instanceId: `art_${Date.now()}` };
     }
 
+    // В обучающем запуске даём все этапы (Скребок -> Кисть -> Реагент -> Скол с Кинцуги -> Блеск)
+    if (this.isTutorialRun) {
+      this.artifactData.tasks = [
+        { name: 'Сколоть окаменевший пласт породы', hint: 'Сколоть окаменевший пласт породы', requiredTool: 'tool_scraper' },
+        { name: 'Смести минеральную пыль и песок', hint: 'Смести минеральную пыль и песок', requiredTool: 'tool_brush' },
+        { name: 'Смыть химические окислы растворителем', hint: 'Смыть химические окислы растворителем', requiredTool: 'tool_solvent' },
+        { name: 'Закрепить отколовшийся фрагмент', hint: 'Закрепить отколовшийся фрагмент', type: 'break_and_assemble', requiredTool: 'tool_glue', shardCount: 2 },
+        { name: 'Натереть воском и навести глянец', hint: 'Натереть воском и навести глянец', requiredTool: 'tool_polish' }
+      ];
+    }
+
     this.isDuplicate = history.some((item) => item.templateId === this.artifactData.id);
-    if (this.isDuplicate && this.activeContract) {
+    if (this.isDuplicate && (this.activeContract || this.isTutorialRun)) {
       this.isDuplicate = false;
     }
 
@@ -158,7 +176,7 @@ export class RestoreScene extends Phaser.Scene {
 
     const coins = Storage.getCoins();
     this.coinsText = this.add.text(16, systemTopPad + 23, `${coins} 🪙`, {
-      fontSize: '13.5px',
+      fontSize: '14.5px',
       fontFamily: FONT_UI,
       color: '#facc15',
       fontStyle: 'bold',
@@ -179,7 +197,7 @@ export class RestoreScene extends Phaser.Scene {
       .setDepth(206);
 
     this.add.text(width - rightMargin - 33, systemTopPad + 23, 'Меню', {
-      fontSize: '12px',
+      fontSize: '13px',
       fontFamily: FONT_UI,
       color: '#fdf6e3',
       fontStyle: 'bold',
@@ -282,7 +300,7 @@ export class RestoreScene extends Phaser.Scene {
     else if (this.isDuplicate) badgeText = 'ПОВТОРНАЯ НАХОДКА (-35%)';
 
     const badgeTxt = this.add.text(width / 2, 7, badgeText, {
-      fontSize: '10px',
+      fontSize: '11px',
       fontFamily: FONT_UI,
       color: this.isDuplicate ? '#fda4af' : '#e2b866',
       fontStyle: 'bold',
@@ -291,15 +309,15 @@ export class RestoreScene extends Phaser.Scene {
     }).setOrigin(0.5, 0);
 
     const artTitle = this.add.text(width / 2, 22, this.artifactData.name || 'Артефакт', {
-      fontSize: '15px',
+      fontSize: '16px',
       fontFamily: FONT_UI,
       color: '#fdf6e3',
       fontStyle: 'bold',
       resolution: dpr
     }).setOrigin(0.5, 0);
 
-    this.taskNotice = this.add.text(width / 2, 42, '', {
-      fontSize: '11px',
+    this.taskNotice = this.add.text(width / 2, 43, '', {
+      fontSize: '12px',
       fontFamily: FONT_UI,
       color: '#d6c3a5',
       resolution: dpr
@@ -316,7 +334,7 @@ export class RestoreScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
 
     this.toolWarning = this.add.text(width / 2, 69, '', {
-      fontSize: '10.5px',
+      fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#fde047',
       fontStyle: 'bold',
@@ -342,8 +360,14 @@ export class RestoreScene extends Phaser.Scene {
 
     this.breakHoleGfx = this.add.graphics().setDepth(7.5);
 
-    this.dirtLayer = this.add.renderTexture(this.topLeftX, this.topLeftY, this.artW, this.artH)
+    this.dirtLayer = this.add.renderTexture(
+      this.topLeftX,
+      this.topLeftY,
+      Math.round(this.artW * DIRT_RES),
+      Math.round(this.artH * DIRT_RES)
+    )
       .setOrigin(0, 0)
+      .setDisplaySize(this.artW, this.artH)
       .setDepth(8);
 
     this.createDustParticles();
@@ -372,6 +396,32 @@ export class RestoreScene extends Phaser.Scene {
     this.buildValidCellsMask(texKey);
     this.startTask(0, false);
     this.playMaterializeSequence();
+
+    // Обучение верстаку (сквозной шаг 1)
+    this.time.delayedCall(420, () => {
+      if (!this.scene || !this.scene.isActive() || this.isGuideOpen) return;
+      TutorialManager.runIfStep(
+        this,
+        1,
+        [
+          {
+            badge: 'ШАГ 2 ИЗ 5 • ЗАДАЧА ЭТАПА',
+            rect: { x: 8, y: systemTopPad + 46, w: width - 16, h: infoPanelHeight },
+            title: '📋 Панель реставрации',
+            body: 'Сверху указано, какой слой снять сейчас и какой прибор нужен. Водите пальцем по артефакту, пока полоска прогресса не заполнится.'
+          },
+          {
+            badge: 'ШАГ 2 ИЗ 5 • ИНСТРУМЕНТЫ МАСТЕРА',
+            rect: { x: 8, y: trayY - 42, w: width - 16, h: 84 },
+            title: '🧰 Все 5 приборов верстака',
+            body: '• Скребок — откалывает породу;\n• Кисть — сметает пыль;\n• Реагент — смывает окислы;\n• Клей — скрепляет осколки;\n• Блеск — натирает воск. Ошибки снижают звёзды!'
+          }
+        ],
+        () => {
+          TutorialManager.setStep(2);
+        }
+      );
+    });
 
     // 7. ЕДИНЫЙ ИНТЕРАКТИВНЫЙ ВВОД
     const isValidWorkspacePoint = (pointer) => {
@@ -412,7 +462,7 @@ export class RestoreScene extends Phaser.Scene {
           this.lastWarnTime = this.time.now;
           this.mistakesCount++;
           if (AudioManager.playBreakSnap) AudioManager.playBreakSnap();
-          this.cameras.main.shake(80, 0.004);
+          this.cameras.main.shake(80, 0.002);
         }
         return;
       }
@@ -426,10 +476,14 @@ export class RestoreScene extends Phaser.Scene {
 
       const tier = this.getToolTier(this.activeTool);
       const requiredPasses = tier >= 3 ? 1 : 2;
-      const brushKey = `${this.activeTool}_t${tier}`;
+      const brushKey = `${this.activeTool}_t${tier}_x3`;
 
       if (this.dirtLayer) {
-        this.dirtLayer.erase(brushKey, localX - 32, localY - 32);
+        this.dirtLayer.erase(
+          brushKey,
+          (localX - 32) * DIRT_RES,
+          (localY - 32) * DIRT_RES
+        );
       }
       this.emitDustFX(px, py);
 
@@ -866,6 +920,20 @@ export class RestoreScene extends Phaser.Scene {
           ctx.fill();
         });
 
+        // Версия кисти в 3× для стирания слоя породы (dirtLayer работает в 3×)
+        makeTex(`tool_${type}_t${tier}_x3`, 64 * DIRT_RES, (ctx) => {
+          const c = 32 * DIRT_RES;
+          const radX = rad * DIRT_RES;
+          const grad = ctx.createRadialGradient(c, c, radX * 0.25, c, c, radX);
+          grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
+          grad.addColorStop(0.7, `rgba(255,255,255,${alpha * 0.78})`);
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(c, c, radX, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
         makeTex(`tex_hd_tool_${type}_t${tier}_${activeSkin}`, 128, (ctx) => {
           drawDetailedToolCanvas(ctx, type, tier, activeSkin, 128);
         });
@@ -1125,47 +1193,66 @@ export class RestoreScene extends Phaser.Scene {
     const tempKey = `_dirt_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
     this._tempTextureKeys.push(tempKey);
 
-    const cvs = this.textures.createCanvas(tempKey, this.artW, this.artH);
+    const w = Math.round(this.artW * DIRT_RES);
+    const h = Math.round(this.artH * DIRT_RES);
+
+    const cvs = this.textures.createCanvas(tempKey, w, h);
     const ctx = cvs.getContext();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    const drawBlobs = (color, count, minR, maxR) => {
-      ctx.fillStyle = color;
-      for (let i = 0; i < count; i++) {
-        const x = Phaser.Math.Between(12, this.artW - 12);
-        const y = Phaser.Math.Between(12, this.artH - 12);
-        const r = Phaser.Math.Between(minR, maxR);
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
-
-    if (reqTool === 'tool_scraper') {
-      ctx.fillStyle = 'rgba(92, 74, 53, 0.92)';
-      ctx.fillRect(0, 0, this.artW, this.artH);
-      drawBlobs('rgba(66, 50, 31, 0.92)', 34, 12, 30);
-      drawBlobs('rgba(138, 109, 75, 0.65)', 20, 6, 16);
-    } else if (reqTool === 'tool_brush') {
-      ctx.fillStyle = 'rgba(168, 159, 145, 0.86)';
-      ctx.fillRect(0, 0, this.artW, this.artH);
-      drawBlobs('rgba(120, 113, 108, 0.78)', 32, 8, 24);
-    } else if (reqTool === 'tool_solvent') {
-      ctx.fillStyle = 'rgba(35, 77, 69, 0.86)';
-      ctx.fillRect(0, 0, this.artW, this.artH);
-      drawBlobs('rgba(54, 112, 99, 0.82)', 28, 10, 26);
-    } else {
-      ctx.fillStyle = 'rgba(65, 65, 58, 0.68)';
-      ctx.fillRect(0, 0, this.artW, this.artH);
-      drawBlobs('rgba(40, 40, 36, 0.52)', 24, 14, 32);
-    }
-
     const snapCanvas = this.getArtSnapshotCanvas(this.currentArtTexKey);
+
+    // Фактура слоя: шум, рельеф, трещины, блеск + просвет артефакта под ним
+    paintRelicGrime(ctx, w, h, reqTool, {
+      hintCanvas: snapCanvas,
+      hintAlpha: reqTool === 'tool_scraper' ? 0.20 : 0.14
+    });
+
+    // Обрезаем по силуэту артефакта, но чуть «наращиваем» его:
+    // корка должна выступать за край, иначе она читается как гладкая галька.
     if (snapCanvas) {
+      const maskCvs = document.createElement('canvas');
+      maskCvs.width = w;
+      maskCvs.height = h;
+      const mctx = maskCvs.getContext('2d');
+      mctx.imageSmoothingEnabled = true;
+      mctx.imageSmoothingQuality = 'high';
+
+      // Корка чуть больше артефакта + мягкий край — ОДНИМ масштабированным
+      // проходом с blur. Девять смещённых копий давали «меховую» бахрому
+      // из накопленной полупрозрачности по краю силуэта.
+      const grow = 1 + (reqTool === 'tool_scraper' ? 0.055 : 0.03);
+      const gw = w * grow;
+      const gh = h * grow;
+      if ('filter' in mctx) {
+        mctx.filter = `blur(${Math.max(1, Math.round(w / 300))}px)`;
+      }
+      mctx.drawImage(snapCanvas, (w - gw) / 2, (h - gh) / 2, gw, gh);
+      if ('filter' in mctx) mctx.filter = 'none';
+
       ctx.globalCompositeOperation = 'destination-in';
-      ctx.drawImage(snapCanvas, 0, 0, this.artW, this.artH);
+      ctx.drawImage(maskCvs, 0, 0);
       ctx.globalCompositeOperation = 'source-over';
+
+      // Рим-лайт: тонкая тёплая подсветка верхнего-левого края корки.
+      // Даёт толщину — без неё грунт выглядит наклейкой.
+      const rimCvs = document.createElement('canvas');
+      rimCvs.width = w;
+      rimCvs.height = h;
+      const rctx = rimCvs.getContext('2d');
+      rctx.fillStyle = 'rgba(255, 224, 170, 0.9)';
+      rctx.fillRect(0, 0, w, h);
+      rctx.globalCompositeOperation = 'destination-in';
+      rctx.drawImage(maskCvs, 0, 0);
+      rctx.globalCompositeOperation = 'destination-out';
+      rctx.drawImage(maskCvs, Math.max(2, Math.round(w / 220)), Math.max(2, Math.round(h / 220)));
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = reqTool === 'tool_scraper' ? 0.62 : 0.42;
+      ctx.drawImage(rimCvs, 0, 0);
+      ctx.restore();
     }
 
     cvs.refresh();
@@ -1183,7 +1270,6 @@ export class RestoreScene extends Phaser.Scene {
       activeSkin = 'workbench_bg_1';
     }
 
-    // Базовая тёмная подложка
     this.add.rectangle(width / 2, height / 2, width, height, 0x0d0805).setDepth(0);
 
     const keyToUse = (this.textures.exists(activeSkin) && this.textures.get(activeSkin).key !== '__MISSING')
@@ -1200,7 +1286,6 @@ export class RestoreScene extends Phaser.Scene {
       this.workbenchBgImg = bg;
     }
 
-    // Декоративная рамка коврика с прозрачным центром
     const artW = this.artW || 260;
     const artH = this.artH || 320;
     const maxMatW = width - 56;
@@ -1403,7 +1488,7 @@ export class RestoreScene extends Phaser.Scene {
     ];
 
     if (AudioManager.playBreakSnap) AudioManager.playBreakSnap();
-    this.cameras.main.shake(140, 0.008);
+    this.cameras.main.shake(110, 0.0025);
 
     points.forEach((pt, idx) => {
       const targetX = pt.x;
@@ -1527,6 +1612,26 @@ export class RestoreScene extends Phaser.Scene {
     });
 
     this.kintsugiBanner.add([bannerGfx, infoTxt, btnGfx, kintsugiTxt, kintsugiZone]);
+
+    // Подсветка Золотого лака Кинцуги на шаге 2
+    this.time.delayedCall(350, () => {
+      if (!this.scene || !this.scene.isActive() || !this.kintsugiBanner) return;
+      TutorialManager.runIfStep(
+        this,
+        2,
+        [
+          {
+            badge: 'ШАГ 2 ИЗ 5 • ИСКУССТВО КИНЦУГИ',
+            rect: { x: width * 0.05, y: this.centerY + 140, w: width * 0.90, h: 50 },
+            title: '✨ Золотой лак Кинцуги (+60% к цене)',
+            body: 'Сначала промажьте Клеем красные лунки, затем нажмите «✨ КИНЦУГИ» и перетащите осколки на места — золотой шов поднимет стоимость реликвии на 60%!'
+          }
+        ],
+        () => {
+          TutorialManager.setStep(3);
+        }
+      );
+    });
   }
 
   startTask(taskIdx, animateLayer = true) {
@@ -1638,6 +1743,10 @@ export class RestoreScene extends Phaser.Scene {
       YandexSDK.notifyGameplayStop();
       if (AudioManager.playShine) AudioManager.playShine();
       if (AudioManager.stopMusic) AudioManager.stopMusic();
+
+      if (TutorialManager.getStep() === 2) {
+        TutorialManager.setStep(3);
+      }
 
       let earnedStars = 3;
       let qualityMultiplier = 1.0;

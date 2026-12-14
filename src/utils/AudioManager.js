@@ -75,6 +75,37 @@ class AudioManagerClass {
     }
   }
 
+  // Явная обработка событий VK Mini Apps (п. 2.2.5 правил):
+  // при сворачивании приложения звук должен замолкать, при возврате — оживать.
+  handleViewHide() {
+    this.pauseForBackground();
+  }
+
+  handleViewRestore() {
+    this.resumeFromBackground();
+  }
+
+  pauseForBackground() {
+    if (this.isMusicPlaying) {
+      this.wasPlayingBeforeHide = true;
+      this.stopMusic();
+    }
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeFromBackground() {
+    if (document.hidden || this.isAdPaused) return;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.wasPlayingBeforeHide && !this.isMusicMuted()) {
+      this.wasPlayingBeforeHide = false;
+      this.playEraMusic(this.currentTrack || this.pendingTrack || 'menu');
+    }
+  }
+
   init() {
     if (this.ctx) return;
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -186,6 +217,9 @@ class AudioManagerClass {
 
     const t = this.ctx.currentTime;
     const dur = 0.065;
+    // Питч по скину (как в кисти/спрее), иначе скребок звучит одинаково
+    // во всех наборах.
+    const pm = this.getToolPitchMult();
     const noiseBuffer = this.createNoiseBuffer(dur);
 
     if (noiseBuffer) {
@@ -194,7 +228,7 @@ class AudioManagerClass {
 
       const bpf = this.ctx.createBiquadFilter();
       bpf.type = 'bandpass';
-      const centerFreq = 500 + Math.min(tier, 4) * 35;
+      const centerFreq = (500 + Math.min(tier, 4) * 35) * pm;
       bpf.frequency.setValueAtTime(centerFreq, t);
       bpf.Q.setValueAtTime(2.4, t);
 
@@ -213,8 +247,8 @@ class AudioManagerClass {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(155, t);
-    osc.frequency.exponentialRampToValueAtTime(75, t + 0.045);
+    osc.frequency.setValueAtTime(155 * pm, t);
+    osc.frequency.exponentialRampToValueAtTime(75 * pm, t + 0.045);
 
     gain.gain.setValueAtTime(0.10, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);

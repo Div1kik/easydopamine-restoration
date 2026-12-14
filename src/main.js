@@ -1,12 +1,15 @@
+import { BackButtonHandler } from './utils/BackButtonHandler.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { EraSelectScene } from './scenes/EraSelectScene.js';
+import { DigScene } from './scenes/DigScene.js';
 import { RestoreScene } from './scenes/RestoreScene.js';
 import { VictoryScene } from './scenes/VictoryScene.js';
 import { ShopScene } from './scenes/ShopScene.js';
 import { MuseumScene } from './scenes/MuseumScene.js';
 import { ArtifactDetailScene } from './scenes/ArtifactDetailScene.js';
 import { YandexSDK } from './utils/YandexSDK.js';
+export { Storage } from './utils/Storage.js';
 
 const RETINA_MULT = 3;
 const TEXT_RES = 3;
@@ -157,6 +160,7 @@ const config = {
     makeRetinaScene(BootScene),
     makeRetinaScene(MenuScene),
     makeRetinaScene(EraSelectScene),
+    makeRetinaScene(DigScene),
     makeRetinaScene(RestoreScene),
     makeRetinaScene(VictoryScene),
     makeRetinaScene(ShopScene),
@@ -167,3 +171,30 @@ const config = {
 
 const gameInstance = new Phaser.Game(config);
 window.game = gameInstance;
+BackButtonHandler.init(gameInstance);
+
+// Фон страницы следует за текущей сценой: на широких экранах вокруг
+// портретного канваса больше нет мёртвой чёрной заливки.
+const BACKDROP_MAP = {
+  BootScene: 'assets/backgrounds/menu_bg.webp',
+  MenuScene: 'assets/backgrounds/menu_bg.webp',
+  EraSelectScene: 'assets/backgrounds/expedition_bg.webp',
+  DigScene: 'assets/backgrounds/dig_bg.webp',
+  RestoreScene: 'assets/workbenches/workbench_bg_1.webp',
+  VictoryScene: 'assets/backgrounds/victory_bg.webp',
+  ShopScene: 'assets/backgrounds/shop_bg.webp',
+  MuseumScene: 'assets/backgrounds/museum_bg.webp',
+  ArtifactDetailScene: 'assets/backgrounds/museum_bg.webp'
+};
+
+// Сцены создаются лениво, поэтому подписываемся после полной загрузки игры.
+gameInstance.events.once('ready', () => {
+  gameInstance.scene.scenes.forEach((sc) => {
+    sc.events.on('create', () => {
+      const url = BACKDROP_MAP[sc.scene.key];
+      if (url) {
+        document.documentElement.style.setProperty('--scene-bg', `url("${url}")`);
+      }
+    });
+  });
+});
