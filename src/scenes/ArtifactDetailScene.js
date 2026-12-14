@@ -1,7 +1,7 @@
 import { AudioManager } from '../utils/AudioManager.js';
 import { Storage } from '../utils/Storage.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
-import { getSafeTopLogical } from '../utils/SafeArea.js';
+import { getSafeTopLogical, getSafeBottomLogical } from '../utils/SafeArea.js';
 
 export class ArtifactDetailScene extends Phaser.Scene {
   constructor() {
@@ -224,7 +224,7 @@ export class ArtifactDetailScene extends Phaser.Scene {
       });
     }
 
-    const backY = height * 0.885;
+    const backY = height * 0.885 - getSafeBottomLogical();
     const backGfx = this.add.graphics().setDepth(10);
     backGfx.fillGradientStyle(0x332215, 0x332215, 0x1e130b, 0x1e130b, 1);
     backGfx.fillRoundedRect(width * 0.08, backY - 22, width * 0.84, 44, 11);

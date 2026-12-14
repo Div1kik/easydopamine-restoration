@@ -3,7 +3,7 @@ import { Storage } from '../utils/Storage.js';
 import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
-import { getSafeTopLogical } from '../utils/SafeArea.js';
+import { getSafeTopLogical, getSafeBottomLogical } from '../utils/SafeArea.js';
 
 export class EraSelectScene extends Phaser.Scene {
   constructor() {
@@ -55,6 +55,7 @@ export class EraSelectScene extends Phaser.Scene {
     }
 
     const SAFE_TOP = getSafeTopLogical();
+    const SAFE_BOTTOM = getSafeBottomLogical();
     const headerH = 128 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(18);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.96);
@@ -138,7 +139,7 @@ export class EraSelectScene extends Phaser.Scene {
     this.createScrollableTabs(width, 102 + SAFE_TOP);
 
     this.listTopY = 134 + SAFE_TOP;
-    this.listBottomY = height - 68;
+    this.listBottomY = height - 68 - SAFE_BOTTOM;
     this.listHeight = this.listBottomY - this.listTopY;
 
     this.listContainer = this.add.container(0, this.listTopY).setDepth(5);
@@ -192,13 +193,13 @@ export class EraSelectScene extends Phaser.Scene {
 
     const footerBg = this.add.graphics().setDepth(30);
     footerBg.fillGradientStyle(0x1f140c, 0x1f140c, 0x120b07, 0x120b07, 0.96);
-    footerBg.fillRect(0, height - 66, width, 66);
+    footerBg.fillRect(0, height - 66 - SAFE_BOTTOM, width, 66 + SAFE_BOTTOM);
     footerBg.lineStyle(1.5, 0xc89d54, 0.65);
-    footerBg.lineBetween(0, height - 66, width, height - 66);
+    footerBg.lineBetween(0, height - 66 - SAFE_BOTTOM, width, height - 66 - SAFE_BOTTOM);
 
     const btnW = width * 0.88;
     const btnH = 44;
-    const btnY = height - 33;
+    const btnY = height - 33 - SAFE_BOTTOM;
 
     const backGfx = this.add.graphics().setDepth(31);
     backGfx.fillGradientStyle(0x332215, 0x332215, 0x1e130b, 0x1e130b, 0.96);

@@ -4,7 +4,7 @@ import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { drawDetailedToolCanvas } from '../utils/ToolArt.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
-import { getSafeTopLogical } from '../utils/SafeArea.js';
+import { getSafeTopLogical, getSafeBottomLogical } from '../utils/SafeArea.js';
 
 const ERA_DIG_THEMES = {
   egypt: {
@@ -112,6 +112,7 @@ export class DigScene extends Phaser.Scene {
     }
 
     const SAFE_TOP = getSafeTopLogical();
+    const SAFE_BOTTOM = getSafeBottomLogical();
     const headerH = 92 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(40);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.95);
@@ -161,7 +162,7 @@ export class DigScene extends Phaser.Scene {
 
     const trayH = 104;
     const pitTop = headerH + 34;
-    const pitBottom = height - trayH - 38;
+    const pitBottom = height - trayH - 38 - SAFE_BOTTOM;
     const pitAvailableH = pitBottom - pitTop;
 
     this.cols = 6;
@@ -190,7 +191,7 @@ export class DigScene extends Phaser.Scene {
     this.buildExcavationGrid();
     this.updateTopCounters();
 
-    this.hintBanner = this.add.text(width / 2, height - trayH - 18, '', {
+    this.hintBanner = this.add.text(width / 2, height - trayH - 18 - SAFE_BOTTOM, '', {
       fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#fdf6e3',
@@ -198,7 +199,7 @@ export class DigScene extends Phaser.Scene {
       resolution: dpr
     }).setOrigin(0.5).setDepth(42);
 
-    const trayY = height - trayH / 2 - 4;
+    const trayY = height - trayH / 2 - 4 - SAFE_BOTTOM;
     this.createFieldToolTray(width, trayY, dpr);
     this.selectFieldTool('radar', false);
 
@@ -993,7 +994,7 @@ export class DigScene extends Phaser.Scene {
 
     const trayBg = this.add.graphics().setDepth(40);
     trayBg.fillGradientStyle(0x24180f, 0x24180f, 0x120b07, 0x120b07, 0.96);
-    trayBg.fillRect(0, trayY - 46, width, 100);
+    trayBg.fillRect(0, trayY - 46, width, 100 + getSafeBottomLogical());
     trayBg.lineStyle(1.5, 0xc89d54, 0.7);
     trayBg.lineBetween(0, trayY - 46, width, trayY - 46);
 

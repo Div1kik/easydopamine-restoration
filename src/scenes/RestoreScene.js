@@ -5,7 +5,7 @@ import { YandexSDK } from '../utils/YandexSDK.js';
 import { drawDetailedToolCanvas } from '../utils/ToolArt.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
 import { paintRelicGrime } from '../utils/RelicGrime.js';
-import { getSafeTopLogical } from '../utils/SafeArea.js';
+import { getSafeTopLogical, getSafeBottomLogical } from '../utils/SafeArea.js';
 
 // Слой породы генерируется в 3× разрешении: камера работает с зумом RETINA_MULT=3,
 // поэтому текстура 1:1 ложится в пиксели канваса и не мылится при растяжении.
@@ -146,7 +146,7 @@ export class RestoreScene extends Phaser.Scene {
     const workspaceTop = systemTopPad + topBarHeight + infoPanelHeight;
 
     const trayHeight = 94;
-    const trayY = height - trayHeight / 2 - 12;
+    const trayY = height - trayHeight / 2 - 12 - getSafeBottomLogical();
     const trayTopLimit = trayY - trayHeight / 2;
 
     const workspaceAvailableHeight = trayTopLimit - workspaceTop;
@@ -171,7 +171,7 @@ export class RestoreScene extends Phaser.Scene {
     // 3. ВЕРХНИЙ БАР
     const topBarGfx = this.add.graphics().setDepth(200);
     topBarGfx.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.94);
-    topBarGfx.fillRect(0, systemTopPad, width, topBarHeight);
+    topBarGfx.fillRect(0, 0, width, systemTopPad + topBarHeight);
     topBarGfx.lineStyle(1, 0xc89d54, 0.55);
     topBarGfx.lineBetween(0, systemTopPad + topBarHeight, width, systemTopPad + topBarHeight);
 
@@ -1002,7 +1002,7 @@ export class RestoreScene extends Phaser.Scene {
 
     const trayBgGfx = this.add.graphics().setDepth(180);
     trayBgGfx.fillGradientStyle(0x24180f, 0x24180f, 0x120b07, 0x120b07, 0.94);
-    trayBgGfx.fillRect(0, trayY - 52, width, 118);
+    trayBgGfx.fillRect(0, trayY - 52, width, 118 + getSafeBottomLogical());
     trayBgGfx.lineStyle(1.5, 0xc89d54, 0.65);
     trayBgGfx.lineBetween(0, trayY - 52, width, trayY - 52);
 

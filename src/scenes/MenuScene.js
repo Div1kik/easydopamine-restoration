@@ -3,7 +3,7 @@ import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { ARTIFACT_TEMPLATES } from '../data/artifacts.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
-import { getSafeTopLogical } from '../utils/SafeArea.js';
+import { getSafeTopLogical, getSafeBottomLogical } from '../utils/SafeArea.js';
 
 let offlineCheckedThisSession = false;
 
@@ -213,7 +213,7 @@ export class MenuScene extends Phaser.Scene {
     const enState = Storage.syncEnergy();
     const badgeW = width * 0.90;
     const badgeH = 34;
-    const badgeY = height * 0.935;
+    const badgeY = height * 0.935 - getSafeBottomLogical();
 
     this.drawStyledBox(width / 2, badgeY, badgeW, badgeH, {
       fillTop: 0x21160d,
