@@ -5,6 +5,7 @@ import { YandexSDK } from '../utils/YandexSDK.js';
 import { drawDetailedToolCanvas } from '../utils/ToolArt.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
 import { paintRelicGrime } from '../utils/RelicGrime.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 // Слой породы генерируется в 3× разрешении: камера работает с зумом RETINA_MULT=3,
 // поэтому текстура 1:1 ложится в пиксели канваса и не мылится при растяжении.
@@ -139,7 +140,7 @@ export class RestoreScene extends Phaser.Scene {
     this.generateDetailedToolTextures();
 
     // 2. БЕЗОПАСНАЯ ГЕОМЕТРИЯ ЭКРАНА
-    const systemTopPad = 6;
+    const systemTopPad = 6 + getSafeTopLogical();
     const topBarHeight = 46;
     const infoPanelHeight = 86;
     const workspaceTop = systemTopPad + topBarHeight + infoPanelHeight;
@@ -485,7 +486,6 @@ export class RestoreScene extends Phaser.Scene {
           (localY - 32) * DIRT_RES
         );
       }
-      this.emitDustFX(px, py);
 
       const baseRadius = (this.activeTool === 'tool_scraper') ? 22 : ((this.activeTool === 'tool_brush') ? 28 : 24);
       const tierRadiusBonus = [0, 0, 6, 11, 16][tier] || 0;
@@ -499,6 +499,7 @@ export class RestoreScene extends Phaser.Scene {
       const colRad = Math.ceil(countRadius / col2);
       const rowRad = Math.ceil(countRadius / row2);
 
+      let cleanedNow = 0;
       for (let rr = centerRow - rowRad; rr <= centerRow + rowRad; rr++) {
         if (rr < 0 || rr >= this.gridRows) continue;
         for (let cc = centerCol - colRad; cc <= centerCol + colRad; cc++) {
@@ -510,12 +511,19 @@ export class RestoreScene extends Phaser.Scene {
             const idx = rr * this.gridCols + cc;
             if (this.validCellsMask[idx] === 1 && this.cleanedGrid[idx] < requiredPasses) {
               this.cleanedGrid[idx]++;
+              cleanedNow++;
               if (this.cleanedGrid[idx] >= requiredPasses) {
                 this.cleanedScore++;
               }
             }
           }
         }
+      }
+
+      // Звук и пыль — только когда реально снимается слой.
+      // Иначе при наведении/удержании на одном месте звук повторялся без конца.
+      if (cleanedNow > 0) {
+        this.emitDustFX(px, py);
       }
 
       const maxScore = Math.max(1, this.targetValidCells);

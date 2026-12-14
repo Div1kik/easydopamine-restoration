@@ -3,6 +3,7 @@ import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { drawDetailedToolCanvas } from '../utils/ToolArt.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 export class ShopScene extends Phaser.Scene {
   constructor() {
@@ -27,13 +28,15 @@ export class ShopScene extends Phaser.Scene {
       this.add.rectangle(width / 2, height / 2, width, height, 0x120b07).setDepth(0);
     }
 
+    const SAFE_TOP = getSafeTopLogical();
+    const headerH = 114 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(18);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.96);
-    headerBg.fillRect(0, 0, width, 114);
+    headerBg.fillRect(0, 0, width, headerH);
     headerBg.lineStyle(1.5, 0xc89d54, 0.65);
-    headerBg.lineBetween(0, 114, width, 114);
+    headerBg.lineBetween(0, headerH, width, headerH);
 
-    this.add.text(width / 2, 22, '🕯 ЛАВКА МАСТЕРА', {
+    this.add.text(width / 2, 22 + SAFE_TOP, '🕯 ЛАВКА МАСТЕРА', {
       fontSize: '20px',
       fontFamily: FONT_TITLE,
       color: '#fdf6e3',
@@ -46,7 +49,7 @@ export class ShopScene extends Phaser.Scene {
     const lacquer = Storage.getKintsugiLacquer();
     this.coinsText = this.add.text(
       width / 2,
-      48,
+      48 + SAFE_TOP,
       `Казна: ${coins} 🪙    |    Лак Кинцуги: ${lacquer} ✨`,
       {
         fontSize: '12px',
@@ -58,9 +61,9 @@ export class ShopScene extends Phaser.Scene {
     ).setOrigin(0.5).setDepth(20);
 
     this.activeTab = 'tools';
-    this.createCategoryTabs(width, 86);
+    this.createCategoryTabs(width, 86 + SAFE_TOP);
 
-    this.listTopY = 120;
+    this.listTopY = 120 + SAFE_TOP;
     this.listBottomY = height - 68;
     this.listContainer = this.add.container(0, this.listTopY).setDepth(5);
 

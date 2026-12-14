@@ -3,6 +3,7 @@ import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { ARTIFACT_TEMPLATES } from '../data/artifacts.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 let offlineCheckedThisSession = false;
 
@@ -29,9 +30,10 @@ export class MenuScene extends Phaser.Scene {
 
     this.createTopUtilityButtons(width, height, textRes, FONT_UI);
 
+    const SAFE_TOP = getSafeTopLogical();
     const headerW = width * 0.88;
     const headerH = 94;
-    const headerY = 94;
+    const headerY = 94 + SAFE_TOP;
     this.drawStyledBox(width / 2, headerY, headerW, headerH, {
       fillTop: 0x24180f,
       fillBottom: 0x140d08,
@@ -1140,12 +1142,13 @@ export class MenuScene extends Phaser.Scene {
   }
 
   createTopUtilityButtons(width, height, textRes, FONT_UI) {
-    const helpBtn = this.add.circle(width - 106, 28, 16, 0x2b1d12)
+    const topY = 28 + getSafeTopLogical();
+    const helpBtn = this.add.circle(width - 106, topY, 16, 0x2b1d12)
       .setStrokeStyle(1.5, 0xfacc15, 0.92)
       .setInteractive({ useHandCursor: true })
       .setDepth(30);
 
-    this.add.text(width - 106, 28, '?', {
+    this.add.text(width - 106, topY, '?', {
       fontSize: '15px',
       fontFamily: FONT_UI,
       color: '#facc15',
@@ -1159,12 +1162,12 @@ export class MenuScene extends Phaser.Scene {
       this.openGuideModal(width, height, textRes, FONT_UI);
     });
 
-    const musicBtn = this.add.circle(width - 68, 28, 16, AudioManager.isMusicOn() ? 0x2b1d12 : 0x160f0a)
+    const musicBtn = this.add.circle(width - 68, topY, 16, AudioManager.isMusicOn() ? 0x2b1d12 : 0x160f0a)
       .setStrokeStyle(1.5, AudioManager.isMusicOn() ? 0xc89d54 : 0x7f1d1d, 0.9)
       .setInteractive({ useHandCursor: true })
       .setDepth(30);
 
-    const musicIcon = this.add.text(width - 68, 28, AudioManager.isMusicOn() ? '🎵' : '🔇', {
+    const musicIcon = this.add.text(width - 68, topY, AudioManager.isMusicOn() ? '🎵' : '🔇', {
       fontSize: '14px',
       resolution: textRes
     }).setOrigin(0.5).setDepth(31);
@@ -1178,12 +1181,12 @@ export class MenuScene extends Phaser.Scene {
       if (AudioManager.playClick) AudioManager.playClick();
     });
 
-    const sfxBtn = this.add.circle(width - 30, 28, 16, AudioManager.isSfxOn() ? 0x2b1d12 : 0x160f0a)
+    const sfxBtn = this.add.circle(width - 30, topY, 16, AudioManager.isSfxOn() ? 0x2b1d12 : 0x160f0a)
       .setStrokeStyle(1.5, AudioManager.isSfxOn() ? 0xc89d54 : 0x7f1d1d, 0.9)
       .setInteractive({ useHandCursor: true })
       .setDepth(30);
 
-    const sfxIcon = this.add.text(width - 30, 28, AudioManager.isSfxOn() ? '🔊' : '🔈', {
+    const sfxIcon = this.add.text(width - 30, topY, AudioManager.isSfxOn() ? '🔊' : '🔈', {
       fontSize: '14px',
       resolution: textRes
     }).setOrigin(0.5).setDepth(31);

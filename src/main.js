@@ -56,7 +56,7 @@ const BASE_WIDTH = 480;
 const aspect = (window.innerHeight && window.innerWidth)
   ? (window.innerHeight / window.innerWidth)
   : (800 / 480);
-const LOGICAL_HEIGHT = Phaser.Math.Clamp(Math.round(BASE_WIDTH * aspect), 780, 960);
+const LOGICAL_HEIGHT = Phaser.Math.Clamp(Math.round(BASE_WIDTH * aspect), 780, 1240);
 
 function wrapLogicalPointer(pointer, forceDown = null) {
   if (!pointer || typeof pointer !== 'object') return pointer;

@@ -1,6 +1,7 @@
 import { Storage } from '../utils/Storage.js';
 import { AudioManager } from '../utils/AudioManager.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 export class MuseumScene extends Phaser.Scene {
   constructor() {
@@ -29,13 +30,15 @@ export class MuseumScene extends Phaser.Scene {
       AudioManager.playShopBell();
     }
 
+    const SAFE_TOP = getSafeTopLogical();
+    const headerH = 82 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(18);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.96);
-    headerBg.fillRect(0, 0, width, 82);
+    headerBg.fillRect(0, 0, width, headerH);
     headerBg.lineStyle(1.5, 0xc89d54, 0.65);
-    headerBg.lineBetween(0, 82, width, 82);
+    headerBg.lineBetween(0, headerH, width, headerH);
 
-    this.add.text(width / 2, 20, '🏛 ЗАЛ СЛАВЫ МУЗЕЯ', {
+    this.add.text(width / 2, 20 + SAFE_TOP, '🏛 ЗАЛ СЛАВЫ МУЗЕЯ', {
       fontSize: '18px',
       fontFamily: FONT_TITLE,
       color: '#fdf6e3',
@@ -44,14 +47,14 @@ export class MuseumScene extends Phaser.Scene {
       resolution: this.dpr
     }).setOrigin(0.5).setDepth(20);
 
-    this.infoText = this.add.text(width / 2, 45, '', {
+    this.infoText = this.add.text(width / 2, 45 + SAFE_TOP, '', {
       fontSize: '12.5px',
       fontFamily: FONT_UI,
       color: '#d6c3a5',
       resolution: this.dpr
     }).setOrigin(0.5).setDepth(20);
 
-    this.incomeText = this.add.text(width / 2, 65, '', {
+    this.incomeText = this.add.text(width / 2, 65 + SAFE_TOP, '', {
       fontSize: '12.5px',
       fontFamily: FONT_UI,
       color: '#86efac',
@@ -59,7 +62,7 @@ export class MuseumScene extends Phaser.Scene {
       resolution: this.dpr
     }).setOrigin(0.5).setDepth(20);
 
-    this.listTopY = 88;
+    this.listTopY = 88 + SAFE_TOP;
     this.listBottomY = height - 68;
     this.listHeight = this.listBottomY - this.listTopY;
 

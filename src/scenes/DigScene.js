@@ -4,6 +4,7 @@ import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { drawDetailedToolCanvas } from '../utils/ToolArt.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 const ERA_DIG_THEMES = {
   egypt: {
@@ -110,14 +111,15 @@ export class DigScene extends Phaser.Scene {
       this.add.rectangle(width / 2, height / 2, width, height, 0x120b07).setDepth(0);
     }
 
-    const headerH = 92;
+    const SAFE_TOP = getSafeTopLogical();
+    const headerH = 92 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(40);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.95);
     headerBg.fillRect(0, 0, width, headerH);
     headerBg.lineStyle(1.5, 0xc89d54, 0.75);
     headerBg.lineBetween(0, headerH, width, headerH);
 
-    this.add.text(width / 2, 20, `⛏ РАСКОПКИ: ${this.regionInfo.name.toUpperCase()}`, {
+    this.add.text(width / 2, 20 + SAFE_TOP, `⛏ РАСКОПКИ: ${this.regionInfo.name.toUpperCase()}`, {
       fontSize: '16px',
       fontFamily: FONT_TITLE,
       color: '#fdf6e3',
@@ -126,14 +128,14 @@ export class DigScene extends Phaser.Scene {
       resolution: dpr
     }).setOrigin(0.5).setDepth(42);
 
-    this.subStatusTxt = this.add.text(width / 2, 42, this.theme.name, {
+    this.subStatusTxt = this.add.text(width / 2, 42 + SAFE_TOP, this.theme.name, {
       fontSize: '11px',
       fontFamily: FONT_UI,
       color: '#e2b866',
       resolution: dpr
     }).setOrigin(0.5).setDepth(42);
 
-    this.staminaTxt = this.add.text(14, 68, '', {
+    this.staminaTxt = this.add.text(14, 68 + SAFE_TOP, '', {
       fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#facc15',
@@ -141,7 +143,7 @@ export class DigScene extends Phaser.Scene {
       resolution: dpr
     }).setOrigin(0, 0.5).setDepth(42);
 
-    this.radarTxt = this.add.text(width / 2 + 8, 68, '', {
+    this.radarTxt = this.add.text(width / 2 + 8, 68 + SAFE_TOP, '', {
       fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#38bdf8',
@@ -149,7 +151,7 @@ export class DigScene extends Phaser.Scene {
       resolution: dpr
     }).setOrigin(0.5).setDepth(42);
 
-    this.foundCounterTxt = this.add.text(width - 14, 68, '', {
+    this.foundCounterTxt = this.add.text(width - 14, 68 + SAFE_TOP, '', {
       fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#86efac',

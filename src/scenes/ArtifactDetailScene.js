@@ -1,6 +1,7 @@
 import { AudioManager } from '../utils/AudioManager.js';
 import { Storage } from '../utils/Storage.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 export class ArtifactDetailScene extends Phaser.Scene {
   constructor() {
@@ -24,13 +25,15 @@ export class ArtifactDetailScene extends Phaser.Scene {
       this.add.rectangle(width / 2, height / 2, width, height, 0x120b07).setDepth(0);
     }
 
+    const SAFE_TOP = getSafeTopLogical();
+    const headerH = 86 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(10);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.94);
-    headerBg.fillRect(0, 0, width, 86);
+    headerBg.fillRect(0, 0, width, headerH);
     headerBg.lineStyle(1.5, 0xc89d54, 0.65);
-    headerBg.lineBetween(0, 86, width, 86);
+    headerBg.lineBetween(0, headerH, width, headerH);
 
-    this.add.text(width / 2, 24, (art.regionName || art.eraName || 'ЭКСПОНАТ МУЗЕЯ').toUpperCase(), {
+    this.add.text(width / 2, 24 + SAFE_TOP, (art.regionName || art.eraName || 'ЭКСПОНАТ МУЗЕЯ').toUpperCase(), {
       fontSize: '12px',
       fontFamily: FONT_UI,
       color: '#e2b866',
@@ -39,7 +42,7 @@ export class ArtifactDetailScene extends Phaser.Scene {
       resolution: dpr
     }).setOrigin(0.5).setDepth(12);
 
-    this.add.text(width / 2, 54, art.name || 'Реликвия', {
+    this.add.text(width / 2, 54 + SAFE_TOP, art.name || 'Реликвия', {
       fontSize: '20px',
       fontFamily: FONT_TITLE,
       color: '#fdf6e3',

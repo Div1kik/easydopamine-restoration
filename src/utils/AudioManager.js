@@ -213,60 +213,66 @@ class AudioManagerClass {
   playScrub(tier = 1) {
     if (this.isSfxDisabled() || this.isAdPaused) return;
     this.unlockAudio();
-    if (!this.ctx || !this.throttle('scraper', 90)) return;
+    if (!this.ctx || !this.throttle('scraper', 150 + Math.random() * 90)) return;
 
     const t = this.ctx.currentTime;
-    const dur = 0.065;
-    // Питч по скину (как в кисти/спрее), иначе скребок звучит одинаково
-    // во всех наборах.
     const pm = this.getToolPitchMult();
+    const dur = 0.075 + Math.random() * 0.03;
     const noiseBuffer = this.createNoiseBuffer(dur);
+    if (!noiseBuffer) return;
 
-    if (noiseBuffer) {
-      const noise = this.ctx.createBufferSource();
-      noise.buffer = noiseBuffer;
+    // Скрип: короткий шероховатый шум через полосовой фильтр с лёгким уходом вниз
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = noiseBuffer;
 
-      const bpf = this.ctx.createBiquadFilter();
-      bpf.type = 'bandpass';
-      const centerFreq = (500 + Math.min(tier, 4) * 35) * pm;
-      bpf.frequency.setValueAtTime(centerFreq, t);
-      bpf.Q.setValueAtTime(2.4, t);
+    const bpf = this.ctx.createBiquadFilter();
+    bpf.type = 'bandpass';
+    const base = (950 + Math.min(tier, 4) * 120) * pm;
+    bpf.frequency.setValueAtTime(base * (0.85 + Math.random() * 0.3), t);
+    bpf.frequency.exponentialRampToValueAtTime(base * (0.7 + Math.random() * 0.2), t + dur);
+    bpf.Q.setValueAtTime(1.1 + Math.random() * 0.5, t);
 
-      const nGain = this.ctx.createGain();
-      nGain.gain.setValueAtTime(0.001, t);
-      nGain.gain.linearRampToValueAtTime(0.18, t + 0.01);
-      nGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const hpf = this.ctx.createBiquadFilter();
+    hpf.type = 'highpass';
+    hpf.frequency.setValueAtTime(220, t);
 
-      noise.connect(bpf);
-      bpf.connect(nGain);
-      nGain.connect(this.sfxGain);
-      noise.start(t);
-      noise.stop(t + dur);
-    }
+    const nGain = this.ctx.createGain();
+    const peak = 0.11 + Math.random() * 0.04;
+    nGain.gain.setValueAtTime(0.0001, t);
+    nGain.gain.linearRampToValueAtTime(peak, t + 0.008);
+    nGain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
 
+    noise.connect(bpf);
+    bpf.connect(hpf);
+    hpf.connect(nGain);
+    nGain.connect(this.sfxGain);
+    noise.start(t);
+    noise.stop(t + dur);
+
+    // короткий металлический отзвук лезвия — «дзинь»
     const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(155 * pm, t);
-    osc.frequency.exponentialRampToValueAtTime(75 * pm, t + 0.045);
-
-    gain.gain.setValueAtTime(0.10, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
+    const g2 = this.ctx.createGain();
+    const ring = (2200 + Math.random() * 900) * pm;
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(ring, t);
+    osc.frequency.exponentialRampToValueAtTime(ring * 0.62, t + 0.045);
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.linearRampToValueAtTime(0.022 + Math.random() * 0.01, t + 0.004);
+    g2.gain.exponentialRampToValueAtTime(0.0005, t + 0.05);
+    osc.connect(g2);
+    g2.connect(this.sfxGain);
     osc.start(t);
-    osc.stop(t + 0.045);
+    osc.stop(t + 0.055);
   }
 
   playBrush(tier = 1) {
     if (this.isSfxDisabled() || this.isAdPaused) return;
     this.unlockAudio();
-    if (!this.ctx || !this.throttle('brush', 90)) return;
+    if (!this.ctx || !this.throttle('brush', 210 + Math.random() * 90)) return;
 
     const t = this.ctx.currentTime;
     const pm = this.getToolPitchMult();
-    const dur = tier >= 4 ? 0.09 : 0.14;
+    const dur = tier >= 4 ? 0.13 : 0.17;
     const noiseBuffer = this.createNoiseBuffer(dur);
     if (!noiseBuffer) return;
 
@@ -274,13 +280,16 @@ class AudioManagerClass {
     noise.buffer = noiseBuffer;
 
     const filter = this.ctx.createBiquadFilter();
-    filter.type = tier >= 4 ? 'highpass' : 'bandpass';
-    filter.frequency.setValueAtTime((tier >= 4 ? 2800 : 1800) * pm, t);
+    filter.type = 'bandpass';
+    filter.Q.value = 0.9;
+    const f0 = (tier >= 4 ? 2600 : 1500) * pm * (0.85 + Math.random() * 0.3);
+    filter.frequency.setValueAtTime(f0, t);
+    filter.frequency.linearRampToValueAtTime(f0 * 0.75, t + dur);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.075 + Math.random() * 0.02, t + 0.035);
+    gain.gain.linearRampToValueAtTime(0.0001, t + dur);
 
     noise.connect(filter);
     filter.connect(gain);
@@ -292,11 +301,11 @@ class AudioManagerClass {
   playSpray(tier = 1) {
     if (this.isSfxDisabled() || this.isAdPaused) return;
     this.unlockAudio();
-    if (!this.ctx || !this.throttle('spray', 100)) return;
+    if (!this.ctx || !this.throttle('spray', 220 + Math.random() * 80)) return;
 
     const t = this.ctx.currentTime;
     const pm = this.getToolPitchMult();
-    const dur = 0.17;
+    const dur = 0.15 + Math.random() * 0.05;
     const noiseBuffer = this.createNoiseBuffer(dur);
     if (!noiseBuffer) return;
 
@@ -305,12 +314,15 @@ class AudioManagerClass {
 
     const bpf = this.ctx.createBiquadFilter();
     bpf.type = 'bandpass';
-    bpf.frequency.setValueAtTime(2600 * pm, t);
+    bpf.Q.value = 0.8;
+    const f0 = (3200 + Math.random() * 800) * pm;
+    bpf.frequency.setValueAtTime(f0, t);
+    bpf.frequency.exponentialRampToValueAtTime(f0 * 0.7, t + dur);
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.16, t + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    gain.gain.linearRampToValueAtTime(0.07 + Math.random() * 0.02, t + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
 
     noise.connect(bpf);
     bpf.connect(gain);
@@ -322,11 +334,11 @@ class AudioManagerClass {
   playCloth(tier = 1) {
     if (this.isSfxDisabled() || this.isAdPaused) return;
     this.unlockAudio();
-    if (!this.ctx || !this.throttle('cloth', 90)) return;
+    if (!this.ctx || !this.throttle('cloth', 220 + Math.random() * 110)) return;
 
     const t = this.ctx.currentTime;
     const pm = this.getToolPitchMult();
-    const dur = 0.15;
+    const dur = 0.17 + Math.random() * 0.05;
     const noiseBuffer = this.createNoiseBuffer(dur);
     if (!noiseBuffer) return;
 
@@ -335,12 +347,14 @@ class AudioManagerClass {
 
     const lpf = this.ctx.createBiquadFilter();
     lpf.type = 'lowpass';
-    lpf.frequency.setValueAtTime(1050 * pm, t);
+    const f0 = (950 + Math.random() * 250) * pm;
+    lpf.frequency.setValueAtTime(f0, t);
+    lpf.frequency.linearRampToValueAtTime(f0 * 0.6, t + dur);
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.20, t + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    gain.gain.linearRampToValueAtTime(0.085 + Math.random() * 0.02, t + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
 
     noise.connect(lpf);
     lpf.connect(gain);

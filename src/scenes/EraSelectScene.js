@@ -3,6 +3,7 @@ import { Storage } from '../utils/Storage.js';
 import { AudioManager } from '../utils/AudioManager.js';
 import { YandexSDK } from '../utils/YandexSDK.js';
 import { TutorialManager } from '../utils/TutorialManager.js';
+import { getSafeTopLogical } from '../utils/SafeArea.js';
 
 export class EraSelectScene extends Phaser.Scene {
   constructor() {
@@ -53,13 +54,15 @@ export class EraSelectScene extends Phaser.Scene {
       AudioManager.playEraMusic(this.eras[this.selectedEraIndex].id);
     }
 
+    const SAFE_TOP = getSafeTopLogical();
+    const headerH = 128 + SAFE_TOP;
     const headerBg = this.add.graphics().setDepth(18);
     headerBg.fillGradientStyle(0x24180f, 0x24180f, 0x140d08, 0x140d08, 0.96);
-    headerBg.fillRect(0, 0, width, 128);
+    headerBg.fillRect(0, 0, width, headerH);
     headerBg.lineStyle(1.5, 0xc89d54, 0.65);
-    headerBg.lineBetween(0, 128, width, 128);
+    headerBg.lineBetween(0, headerH, width, headerH);
 
-    this.add.text(width / 2, 20, '🧭 КАРТА ЭКСПЕДИЦИЙ', {
+    this.add.text(width / 2, 20 + SAFE_TOP, '🧭 КАРТА ЭКСПЕДИЦИЙ', {
       fontSize: '19px',
       fontFamily: FONT_TITLE,
       color: '#fdf6e3',
@@ -68,7 +71,7 @@ export class EraSelectScene extends Phaser.Scene {
       resolution: textRes
     }).setOrigin(0.5).setDepth(20);
 
-    this.subInfoText = this.add.text(width / 2, 44, '', {
+    this.subInfoText = this.add.text(width / 2, 44 + SAFE_TOP, '', {
       fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#e2b866',
@@ -76,7 +79,7 @@ export class EraSelectScene extends Phaser.Scene {
       resolution: textRes
     }).setOrigin(0.5).setDepth(20);
 
-    this.energyText = this.add.text(16, 66, '', {
+    this.energyText = this.add.text(16, 66 + SAFE_TOP, '', {
       fontSize: '11.5px',
       fontFamily: FONT_UI,
       color: '#38bdf8',
@@ -87,7 +90,7 @@ export class EraSelectScene extends Phaser.Scene {
     const rationBtnW = 114;
     const rationBtnH = 22;
     const rationBtnX = width - 16 - rationBtnW / 2;
-    const rationBtnY = 66;
+    const rationBtnY = 66 + SAFE_TOP;
 
     const rationGfx = this.add.graphics().setDepth(20);
     rationGfx.fillStyle(0x1e3a8a, 0.96);
@@ -117,24 +120,24 @@ export class EraSelectScene extends Phaser.Scene {
 
     const resetGfx = this.add.graphics().setDepth(24);
     resetGfx.fillStyle(0x2b1512, 0.9);
-    resetGfx.fillRoundedRect(width - 46, 12, 30, 30, 8);
+    resetGfx.fillRoundedRect(width - 46, 12 + SAFE_TOP, 30, 30, 8);
     resetGfx.lineStyle(1.2, 0xf87171, 0.85);
-    resetGfx.strokeRoundedRect(width - 46, 12, 30, 30, 8);
+    resetGfx.strokeRoundedRect(width - 46, 12 + SAFE_TOP, 30, 30, 8);
 
-    const resetBtn = this.add.zone(width - 31, 27, 30, 30)
+    const resetBtn = this.add.zone(width - 31, 27 + SAFE_TOP, 30, 30)
       .setInteractive({ useHandCursor: true })
       .setDepth(26);
 
-    this.add.text(width - 31, 27, '🗑', {
+    this.add.text(width - 31, 27 + SAFE_TOP, '🗑', {
       fontSize: '13px',
       resolution: textRes
     }).setOrigin(0.5).setDepth(25);
 
     resetBtn.on('pointerdown', () => this.showResetModal());
 
-    this.createScrollableTabs(width, 102);
+    this.createScrollableTabs(width, 102 + SAFE_TOP);
 
-    this.listTopY = 134;
+    this.listTopY = 134 + SAFE_TOP;
     this.listBottomY = height - 68;
     this.listHeight = this.listBottomY - this.listTopY;
 
@@ -459,7 +462,7 @@ export class EraSelectScene extends Phaser.Scene {
           if (Storage.unlockRegion(currentEra.id)) {
             if (AudioManager.playShine) AudioManager.playShine();
             currentEra.unlocked = true;
-            this.createScrollableTabs(width, 102);
+            this.createScrollableTabs(width, 102 + SAFE_TOP);
             this.renderArtifactsList();
           } else if (AudioManager.playBreakSnap) {
             AudioManager.playBreakSnap();
