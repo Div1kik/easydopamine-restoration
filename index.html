@@ -15,12 +15,9 @@
   <link rel="icon" type="image/png" href="./assets/icon.png" />
   <link rel="apple-touch-icon" href="./assets/icon.png" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@500;600;700&display=swap"
-    rel="stylesheet"
-  />
+  <!-- Шрифты и библиотеки лежат локально: внешние CDN в РФ могут
+       тормозить или блокироваться, а без Phaser игра вообще не стартует. -->
+  <link rel="stylesheet" href="./assets/fonts/fonts.css" />
 
   <!-- Яндекс SDK грузим ТОЛЬКО вне VK. П. 4.2.6 правил VK Mini Apps запрещает
        упоминания сторонних платформ размещения в сборке для ВКонтакте. -->
@@ -37,8 +34,8 @@
       }
     })();
   </script>
-  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js" async></script>
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <script src="./assets/vendor/vk-bridge.min.js" async></script>
+  <script src="./assets/vendor/phaser.min.js"></script>
 
   <style>
     * {
@@ -104,6 +101,9 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
+      /* П. 3.2.2: на устройствах с вырезом HUD не должен уезжать под системную панель */
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     canvas {
@@ -115,10 +115,48 @@
         0 0 0 1px rgba(200, 157, 84, 0.22),
         0 0 90px rgba(200, 120, 40, 0.10);
     }
+    /* Заглушка на случай, если игра не загрузилась (п. 3.5.1 / 2.2.2) */
+    #boot-error {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #0d0805;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    #boot-error[hidden] { display: none; }
+    .be-card { max-width: 320px; text-align: center; color: #f5e8d0; }
+    .be-icon { font-size: 40px; line-height: 1; }
+    .be-card h1 { font-size: 20px; margin: 14px 0 8px; color: #facc15; }
+    .be-card p { font-size: 14px; line-height: 1.5; color: #c8b8a0; margin: 0 0 22px; }
+    .be-card button {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 13px 30px;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: inherit;
+      color: #1a1004;
+      background: #facc15;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div id="game-container"></div>
+
+  <div id="boot-error" hidden role="alert">
+    <div class="be-card">
+      <div class="be-icon">⚠️</div>
+      <h1>Не удалось загрузить игру</h1>
+      <p>Проверьте соединение с интернетом и попробуйте снова.</p>
+      <button type="button" onclick="location.reload()">Повторить</button>
+    </div>
+  </div>
 
   <script>
     window.addEventListener('contextmenu', function (e) {
@@ -127,6 +165,16 @@
   </script>
 
   <script type="module">
+    const showBootError = () => {
+      const el = document.getElementById('boot-error');
+      if (el) el.hidden = false;
+    };
+
+    // Страховка от «бесконечной загрузки» (п. 2.2.2)
+    const watchdog = setTimeout(() => {
+      if (!window.game) showBootError();
+    }, 20000);
+
     const startApp = async () => {
       try {
         if (document.fonts && document.fonts.ready) {
@@ -136,8 +184,16 @@
           ]);
         }
       } catch {}
-      await import('./src/main.js?v=20261214_v11');
+
+      try {
+        await import('./src/main.js?v=20261215_v12');
+        clearTimeout(watchdog);
+      } catch (err) {
+        clearTimeout(watchdog);
+        showBootError();
+      }
     };
+
     startApp();
   </script>
 </body>
