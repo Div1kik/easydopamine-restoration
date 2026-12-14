@@ -521,64 +521,159 @@ class AudioManagerClass {
     this.playEraMusic(era);
   }
 
+  // Реверберация: импульс из затухающего шума. Даёт «объём помещения»,
+  // без которого синтезированная музыка звучит сухо и дёшево.
+  ensureReverb() {
+    if (!this.ctx) return null;
+    if (this.reverbSend) return this.reverbSend;
+
+    const rate = this.ctx.sampleRate;
+    const len = Math.floor(rate * 2.4);
+    const ir = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+      }
+    }
+
+    const conv = this.ctx.createConvolver();
+    conv.buffer = ir;
+
+    const wet = this.ctx.createGain();
+    wet.gain.value = 0.32;
+    conv.connect(wet);
+    wet.connect(this.musicGain);
+
+    const send = this.ctx.createGain();
+    send.gain.value = 1;
+    send.connect(conv);
+
+    this.reverbSend = send;
+    return send;
+  }
+
   playEraMusic(era = 'menu') {
     this.unlockAudio();
     if (!this.ctx) return;
     this.pendingTrack = era;
     if (this.isMusicMuted() || this.isAdPaused) return;
-
     if (this.currentTrack === era && this.isMusicPlaying) return;
 
     this.stopMusic();
     this.currentTrack = era;
-
-    const palettes = {
-      menu: [220.00, 329.63, 440.00, 523.25],
-      egypt: [293.66, 311.13, 369.99, 440.00],
-      antique: [220.00, 246.94, 329.63, 392.00],
-      europe: [220.00, 261.63, 329.63, 392.00],
-      japan: [220.00, 233.08, 293.66, 349.23],
-      aztec: [196.00, 220.00, 261.63, 311.13],
-      vikings: [220.00, 247.42, 329.63, 440.00],
-      renaissance: [220.00, 261.63, 329.63, 523.25]
-    };
-
-    const notes = palettes[era] || palettes.menu;
-    let step = 0;
     this.isMusicPlaying = true;
 
-    const playNextNote = () => {
-      if (!this.isMusicPlaying || this.isMusicMuted() || this.isAdPaused) return;
-
-      const t = this.ctx.currentTime;
-      const freq = notes[step % notes.length];
-      step++;
-
-      const osc = this.ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.08, t + 0.3);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 3.4);
-
-      const f = this.ctx.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.setValueAtTime(1000, t);
-
-      osc.connect(f);
-      f.connect(gain);
-      gain.connect(this.musicGain);
-
-      osc.start(t);
-      osc.stop(t + 3.5);
-
-      const delay = 1600 + Math.random() * 800;
-      this.musicStepTimer = setTimeout(playNextNote, delay);
+    // Гармонические палитры: аккорды (полутоны от тоники) + мелодические ступени
+    const ERAS = {
+      menu:        { root: 196.00, chords: [[0, 7, 12], [0, 3, 7], [-2, 5, 10], [0, 5, 12]], melody: [12, 15, 19, 22] },
+      egypt:       { root: 174.61, chords: [[0, 1, 7], [0, 5, 8], [0, 3, 7], [0, 1, 5]], melody: [12, 13, 19, 20] },
+      antique:     { root: 164.81, chords: [[0, 4, 7], [0, 3, 7], [-2, 3, 8], [0, 5, 7]], melody: [12, 16, 19, 24] },
+      europe:      { root: 164.81, chords: [[0, 4, 7], [0, 5, 9], [0, 3, 7], [0, 4, 9]], melody: [12, 16, 21, 24] },
+      japan:       { root: 196.00, chords: [[0, 2, 7], [0, 5, 7], [0, 2, 9], [0, 3, 7]], melody: [12, 14, 19, 21] },
+      aztec:       { root: 174.61, chords: [[0, 3, 7], [0, 5, 10], [0, 3, 8], [0, 5, 7]], melody: [12, 15, 19, 22] },
+      vikings:     { root: 164.81, chords: [[0, 5, 7], [0, 3, 10], [0, 7, 12], [0, 5, 8]], melody: [12, 17, 19, 24] },
+      renaissance: { root: 196.00, chords: [[0, 4, 7], [0, 5, 9], [0, 4, 12], [0, 3, 7]], melody: [12, 16, 19, 21] }
     };
 
-    playNextNote();
+    const cfg = ERAS[era] || ERAS.menu;
+    const send = this.ensureReverb();
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const semiToFreq = (semi) => cfg.root * Math.pow(2, semi / 12);
+
+    let chordIdx = 0;
+    if (!this._musicSources) this._musicSources = [];
+
+    const track = (node, endTime) => {
+      this._musicSources.push({ node, end: endTime });
+      return node;
+    };
+
+    const scheduleChord = (t, dur) => {
+      const chord = cfg.chords[chordIdx % cfg.chords.length];
+      chordIdx++;
+
+      // Пэд: каждый тон — двумя расстроенными голосами с медленным фильтром
+      chord.forEach((semi, i) => {
+        const freq = semiToFreq(semi);
+        [-8, 8].forEach((det) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          osc.detune.value = det;
+
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(600 + i * 120, t);
+          lp.frequency.linearRampToValueAtTime(1500 + i * 200, t + dur * 0.45);
+          lp.frequency.linearRampToValueAtTime(700 + i * 120, t + dur);
+
+          const g = this.ctx.createGain();
+          const peak = 0.035 / (i * 0.6 + 1);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(peak, t + dur * 0.4);
+          g.gain.linearRampToValueAtTime(0.0001, t + dur);
+
+          osc.connect(lp);
+          lp.connect(g);
+          g.connect(this.musicGain);
+          if (send) g.connect(send);
+
+          osc.start(t);
+          osc.stop(t + dur + 0.1);
+          track(osc, t + dur + 0.1);
+        });
+      });
+
+      // Бас-дрон
+      const bass = this.ctx.createOscillator();
+      bass.type = 'sine';
+      bass.frequency.value = semiToFreq(chord[0]) / 2;
+      const bg = this.ctx.createGain();
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.linearRampToValueAtTime(0.05, t + dur * 0.3);
+      bg.gain.linearRampToValueAtTime(0.0001, t + dur);
+      bass.connect(bg);
+      bg.connect(this.musicGain);
+      bass.start(t);
+      bass.stop(t + dur + 0.1);
+      track(bass, t + dur + 0.1);
+
+      // Редкая высокая нота — «дыхание» темы
+      if (Math.random() < 0.75) {
+        const mt = t + Math.random() * dur * 0.55;
+        const d = 2.4;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = semiToFreq(pick(cfg.melody));
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, mt);
+        g.gain.linearRampToValueAtTime(0.028, mt + 0.5);
+        g.gain.exponentialRampToValueAtTime(0.0001, mt + d);
+        osc.connect(g);
+        g.connect(this.musicGain);
+        if (send) g.connect(send);
+        osc.start(mt);
+        osc.stop(mt + d + 0.05);
+        track(osc, mt + d + 0.05);
+      }
+    };
+
+    const CHORD_DUR = 9;
+    const tick = () => {
+      if (!this.isMusicPlaying || this.isMusicMuted() || this.isAdPaused) return;
+
+      // чистим отработавшие источники, чтобы массив не рос
+      const now = this.ctx.currentTime;
+      this._musicSources = this._musicSources.filter((s) => s.end > now - 1);
+
+      // хвост длиннее шага — аккорды перекрываются, переход плавный
+      scheduleChord(now + 0.15, CHORD_DUR + 3);
+
+      this.musicStepTimer = setTimeout(tick, CHORD_DUR * 1000);
+    };
+
+    tick();
   }
 
   stopMusic() {
@@ -586,6 +681,12 @@ class AudioManagerClass {
     if (this.musicStepTimer) {
       clearTimeout(this.musicStepTimer);
       this.musicStepTimer = null;
+    }
+    if (this._musicSources && this._musicSources.length) {
+      this._musicSources.forEach((s) => {
+        try { s.node.stop(); } catch {}
+      });
+      this._musicSources = [];
     }
   }
 }
